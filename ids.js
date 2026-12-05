@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 async function obtenerSlugsDesdeUrl() {
-  const urlApi = 'https://backend-animeflv-lite.onrender.com/api/browse?source=animeav1&letter=C&status=finalizado&page=8';
+const urlApi = 'https://backend-animeflv-lite.onrender.com/api/browse?source=animeav1&letter=D&status=finalizado&page=5';
 
 // ultimos desde la ultima carga
 //todas las sin filtros estan hechas
@@ -18,9 +18,13 @@ async function obtenerSlugsDesdeUrl() {
 // priemr de pag 1: boku-no-hero-academia-i-am-a-hero-too
 // ultimo de pag 14: bubblegum-crisis
 
-// C: 7 de 9
+// C: 9 de 9
 // priemr de pag 1: cleavetess
-// ultimo de pag 9: 
+// ultimo de pag 9: cyberpunk-edgerunners-2
+
+// D: 4 de 13
+// priemr de pag 1: danganronpa-3-the-end-of-kibougakuen-mirai-hen
+// ultimo de pag 13: 
 
   try {
     const respuesta = await fetch(urlApi);
