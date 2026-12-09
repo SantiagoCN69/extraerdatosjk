@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 async function obtenerSlugsDesdeUrl() {
-const urlApi = 'https://backend-animeflv-lite.onrender.com/api/browse?source=animeav1&letter=D&status=finalizado&page=5';
+const urlApi = 'https://backend-animeflv-lite.onrender.com/api/browse?source=animeav1&letter=D&status=finalizado&page=7';
 
 // ultimos desde la ultima carga
 //todas las sin filtros estan hechas
@@ -22,7 +22,7 @@ const urlApi = 'https://backend-animeflv-lite.onrender.com/api/browse?source=ani
 // priemr de pag 1: cleavetess
 // ultimo de pag 9: cyberpunk-edgerunners-2
 
-// D: 4 de 13
+// D: 6 de 13
 // priemr de pag 1: danganronpa-3-the-end-of-kibougakuen-mirai-hen
 // ultimo de pag 13: 
 
