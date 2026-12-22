@@ -207,6 +207,51 @@ function uniqueEpisodes(episodes) {
     .sort((a, b) => Number.parseFloat(a.number) - Number.parseFloat(b.number));
 }
 
+// --- Formato mapa de `episodios` (igual que el backend) ----------------------
+// Los documentos nuevos guardan `episodios` como mapa { ep_N: {...} } para
+// que el merge de Firestore conserve servidores por episodio. Este script
+// trabaja siempre con arrays en memoria y convierte a mapa solo al escribir.
+
+function claveEpisodio(number) {
+  const vacio = number === null || number === undefined || String(number).trim() === '';
+  const n = vacio ? NaN : Number(number);
+  const base = Number.isFinite(n) ? String(n) : String(number ?? '').trim();
+  return 'ep_' + base.replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+function episodiosAArray(episodios) {
+  if (Array.isArray(episodios)) return episodios;
+  if (!episodios || typeof episodios !== 'object') return [];
+  const peso = n => {
+    const v = Number(n);
+    return Number.isFinite(v) ? v : Number.MAX_SAFE_INTEGER;
+  };
+  return Object.values(episodios)
+    .filter(ep => ep && typeof ep === 'object' && ep.number !== undefined)
+    .sort((a, b) => peso(a.number) - peso(b.number)
+      || String(a.number).localeCompare(String(b.number)));
+}
+
+function episodiosAMapa(episodios) {
+  const mapa = {};
+  for (const ep of episodiosAArray(episodios)) {
+    if (ep && ep.number !== undefined) mapa[claveEpisodio(ep.number)] = ep;
+  }
+  return mapa;
+}
+
+// Normaliza un documento leído de Firestore: `episodios` siempre array.
+function normalizarDocumentoExistente(data) {
+  const existing = data || {};
+  return { ...existing, episodios: episodiosAArray(existing.episodios) };
+}
+
+// Antes de escribir, `episodios` (si viene como array) pasa a formato mapa.
+function prepararEpisodiosParaEscritura(data) {
+  if (!data || !Array.isArray(data.episodios)) return data;
+  return { ...data, episodios: episodiosAMapa(data.episodios) };
+}
+
 function getDeclaredEpisodeTotal($, html) {
   const totals = [];
   $('li').each((_, element) => {
@@ -727,7 +772,7 @@ async function updateMetadata(db) {
   log('INFO', `Documentos encontrados: ${documents.length}`);
   const summary = { total: documents.length, changed: 0, written: 0, unchanged: 0, skipped: 0, errors: 0 };
   await mapWithConcurrency(documents, CONCURRENCY, async (snapshot, index) => {
-    const existing = snapshot.data() || {};
+    const existing = normalizarDocumentoExistente(snapshot.data());
     const slug = resolveSlug(snapshot.id, existing);
     const prefix = `[${index + 1}/${documents.length}] ${snapshot.id}`;
     if (!slug) {
@@ -754,7 +799,7 @@ async function updateMetadata(db) {
         log('INFO', `${prefix}: SIMULACIÓN; cambiaría: ${fields.join(', ')}.`);
         return;
       }
-      await setDoc(snapshot.ref, { ...candidate, fechaGuardado: FieldValue.serverTimestamp() }, { merge: true });
+      await setDoc(snapshot.ref, prepararEpisodiosParaEscritura({ ...candidate, fechaGuardado: FieldValue.serverTimestamp() }), { merge: true });
       summary.written += 1;
       log('INFO', `${prefix}: actualizado (${fields.join(', ')}).`);
     } catch (error) {
@@ -840,7 +885,7 @@ async function collectServerBlock(existingData, slug, label, animeDetails, optio
 }
 
 async function updateServersForDocument(snapshot, slug, position, total, details = null, options = {}) {
-  const existing = snapshot.data() || {};
+  const existing = normalizarDocumentoExistente(snapshot.data());
   const label = `[${position}/${total}] ${snapshot.id}`;
   const animeDetails = details || await getAnimeDetails(slug);
   const block = await collectServerBlock(existing, slug, label, animeDetails, options);
@@ -866,7 +911,7 @@ async function updateServersForDocument(snapshot, slug, position, total, details
   const writeData = { fechaGuardado: FieldValue.serverTimestamp() };
   if (block.episodesChanged) writeData.episodios = block.episodes;
   if (block.stateChanged) writeData.procesamientoJkAnime = block.stateToWrite;
-  await setDoc(snapshot.ref, writeData, { merge: true });
+  await setDoc(snapshot.ref, prepararEpisodiosParaEscritura(writeData), { merge: true });
   log('INFO', `${label}: servidores${block.episodesChanged ? '' : ' sin cambios'} y estado de bloque actualizados.`);
   return { ...response, status: 'written' };
 }
@@ -914,7 +959,7 @@ function completionBlocker(details, serverResult) {
 async function processAnime(db, snapshot, slug, position, total) {
   const label = `[${position}/${total}] ${snapshot.id}`;
   const summary = emptySummary(1);
-  const existing = snapshot.data() || {};
+  const existing = normalizarDocumentoExistente(snapshot.data());
 
   // Omitir animes ya procesados completamente
   if (existing.procesadoCompleto) {
@@ -940,7 +985,7 @@ async function processAnime(db, snapshot, slug, position, total) {
   };
   const flushPending = async () => {
     if (DRY_RUN || !hasPending) return false;
-    await setDoc(snapshot.ref, { ...pendingWrite, fechaGuardado: FieldValue.serverTimestamp() }, { merge: true });
+    await setDoc(snapshot.ref, prepararEpisodiosParaEscritura({ ...pendingWrite, fechaGuardado: FieldValue.serverTimestamp() }), { merge: true });
     hasPending = false;
     return true;
   };
